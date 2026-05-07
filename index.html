@@ -1,0 +1,1149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ClassPulse — Live Session Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg-base:#0b0e14;
+  --bg-surface:#111620;
+  --bg-elevated:#181e2c;
+  --bg-hover:#1e2538;
+  --bg-input:#141928;
+  --border-subtle:rgba(255,255,255,0.06);
+  --border-soft:rgba(255,255,255,0.10);
+  --border-mid:rgba(255,255,255,0.16);
+  --text-primary:#eef0f6;
+  --text-secondary:#8b90a6;
+  --text-muted:#4e5368;
+  --text-dim:#2e3348;
+  --accent:#00d4aa;
+  --accent-dim:rgba(0,212,170,0.12);
+  --accent-glow:rgba(0,212,170,0.25);
+  --green:#22d3a0;
+  --green-bg:rgba(34,211,160,0.12);
+  --green-border:rgba(34,211,160,0.28);
+  --red:#f87171;
+  --red-bg:rgba(248,113,113,0.12);
+  --red-border:rgba(248,113,113,0.28);
+  --amber:#fbbf24;
+  --amber-bg:rgba(251,191,36,0.12);
+  --amber-border:rgba(251,191,36,0.28);
+  --blue:#60a5fa;
+  --blue-bg:rgba(96,165,250,0.12);
+  --blue-border:rgba(96,165,250,0.28);
+  --purple:#a78bfa;
+  --purple-bg:rgba(167,139,250,0.12);
+  --purple-border:rgba(167,139,250,0.28);
+  --font-body:'DM Sans',sans-serif;
+  --font-mono:'DM Mono',monospace;
+  --r-sm:6px;--r-md:10px;--r-lg:14px;--r-xl:18px;--r-2xl:24px;
+}
+html{scroll-behavior:smooth}
+body{
+  font-family:var(--font-body);
+  background:var(--bg-base);
+  color:var(--text-primary);
+  min-height:100vh;
+  font-size:14px;
+  line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+}
+body::before{
+  content:'';position:fixed;inset:0;
+  background-image:
+    linear-gradient(rgba(255,255,255,0.012) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(255,255,255,0.012) 1px,transparent 1px);
+  background-size:40px 40px;
+  pointer-events:none;z-index:0;
+}
+
+/* ── NAVBAR ─────────────────────────────── */
+.navbar{
+  position:sticky;top:0;z-index:200;
+  background:rgba(11,14,20,0.88);
+  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border-bottom:1px solid var(--border-subtle);
+  height:60px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 28px;gap:16px;
+}
+.nav-brand{display:flex;align-items:center;gap:10px}
+.brand-mark{
+  width:32px;height:32px;border-radius:8px;
+  background:linear-gradient(135deg,#00d4aa,#0080ff);
+  display:flex;align-items:center;justify-content:center;
+  font-size:14px;font-weight:700;color:#fff;
+  box-shadow:0 0 16px rgba(0,212,170,0.3);
+}
+.brand-name{font-size:15px;font-weight:600;letter-spacing:-0.3px}
+.nav-center{display:flex;align-items:center;gap:8px}
+.live-pill{
+  display:flex;align-items:center;gap:6px;
+  padding:4px 12px;border-radius:20px;
+  background:var(--red-bg);border:1px solid var(--red-border);
+  font-size:11px;font-weight:600;color:var(--red);
+  letter-spacing:0.5px;text-transform:uppercase;
+  opacity:0;transition:opacity 0.3s,transform 0.3s;transform:scale(0.9);
+}
+.live-pill.on{opacity:1;transform:scale(1)}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--red);
+  box-shadow:0 0 6px var(--red);animation:livepulse 1.5s infinite;}
+@keyframes livepulse{0%,100%{opacity:1}50%{opacity:0.35}}
+.timer-mono{
+  font-family:var(--font-mono);font-size:13px;color:var(--text-secondary);
+  padding:4px 10px;border-radius:var(--r-sm);
+  background:var(--bg-elevated);border:1px solid var(--border-subtle);
+  min-width:60px;text-align:center;opacity:0;transition:opacity 0.3s;
+}
+.timer-mono.on{opacity:1}
+.nav-right{display:flex;gap:8px;align-items:center}
+
+/* ── BUTTONS ─────────────────────────────── */
+.btn{
+  display:inline-flex;align-items:center;gap:7px;
+  font-family:var(--font-body);font-size:13px;font-weight:500;
+  padding:8px 16px;border-radius:var(--r-md);
+  border:1px solid var(--border-mid);
+  background:var(--bg-elevated);color:var(--text-primary);
+  cursor:pointer;white-space:nowrap;
+  transition:all 0.18s ease;letter-spacing:-0.1px;
+}
+.btn:hover{background:var(--bg-hover);transform:translateY(-1px)}
+.btn:active{transform:scale(0.97)}
+.btn svg{width:14px;height:14px}
+.btn-primary{background:var(--accent);color:#00120e;border-color:var(--accent);font-weight:600;box-shadow:0 0 16px var(--accent-glow);}
+.btn-primary:hover{background:#00efc0;box-shadow:0 0 24px var(--accent-glow)}
+.btn-danger{background:var(--red-bg);color:var(--red);border-color:var(--red-border)}
+.btn-danger:hover{background:rgba(248,113,113,0.2)}
+.btn-export{background:var(--green-bg);color:var(--green);border-color:var(--green-border);font-weight:600}
+.btn-export:hover{background:rgba(34,211,160,0.2)}
+.btn-sm{font-size:11px;padding:5px 10px;border-radius:var(--r-sm);gap:4px}
+.btn-icon{
+  width:30px;height:30px;padding:0;
+  display:inline-flex;align-items:center;justify-content:center;
+  border-radius:var(--r-sm);border:1px solid var(--border-subtle);
+  background:transparent;color:var(--text-muted);
+  cursor:pointer;font-size:14px;transition:all 0.15s;
+}
+.btn-icon:hover{background:var(--bg-hover);color:var(--text-secondary);border-color:var(--border-soft)}
+
+/* ── LAYOUT ─────────────────────────────── */
+.page{position:relative;z-index:1;max-width:1280px;margin:0 auto;padding:28px 24px 60px}
+
+.page-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:28px;gap:16px;flex-wrap:wrap}
+.page-title{font-size:22px;font-weight:600;letter-spacing:-0.5px;line-height:1.2}
+.page-subtitle{font-size:13px;color:var(--text-muted);margin-top:4px}
+.page-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+
+/* ── STATS ─────────────────────────────── */
+.stats-row{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:24px}
+@media(max-width:900px){.stats-row{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:500px){.stats-row{grid-template-columns:repeat(2,1fr)}}
+.stat-card{
+  background:var(--bg-surface);border:1px solid var(--border-subtle);
+  border-radius:var(--r-lg);padding:16px 18px;position:relative;overflow:hidden;
+}
+.stat-card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,transparent,var(--sc,var(--accent)),transparent);opacity:0.6;
+}
+.stat-card:nth-child(1){--sc:#00d4aa}.stat-card:nth-child(2){--sc:#f87171}
+.stat-card:nth-child(3){--sc:#22d3a0}.stat-card:nth-child(4){--sc:#60a5fa}
+.stat-card:nth-child(5){--sc:#fbbf24}.stat-card:nth-child(6){--sc:#a78bfa}
+.stat-value{font-size:28px;font-weight:600;line-height:1;font-family:var(--font-mono);letter-spacing:-1px}
+.stat-label{font-size:11px;color:var(--text-muted);margin-top:6px;text-transform:uppercase;letter-spacing:0.5px;font-weight:500}
+.stat-icon{position:absolute;top:14px;right:14px;font-size:16px;opacity:0.3}
+
+/* ── ADD BAR ─────────────────────────────── */
+.add-bar{
+  background:var(--bg-surface);border:1px solid var(--border-subtle);
+  border-radius:var(--r-xl);padding:14px 16px;
+  display:flex;align-items:center;gap:10px;margin-bottom:20px;flex-wrap:wrap;
+  transition:border-color 0.2s;
+}
+.add-bar:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-dim)}
+.add-input-wrap{flex:1;min-width:200px;display:flex;align-items:center;gap:10px}
+.add-input{
+  flex:1;font-family:var(--font-body);font-size:14px;
+  background:transparent;border:none;outline:none;color:var(--text-primary);
+}
+.add-input::placeholder{color:var(--text-muted)}
+.divider-v{width:1px;height:24px;background:var(--border-subtle);flex-shrink:0}
+
+/* ── SECTION LABEL ─────────────────────────── */
+.sec-label{
+  font-size:11px;font-weight:600;color:var(--text-muted);
+  text-transform:uppercase;letter-spacing:0.8px;
+  margin-bottom:12px;display:flex;align-items:center;gap:8px;
+}
+.sec-label::after{content:'';flex:1;height:1px;background:var(--border-subtle)}
+.sec-count{
+  font-family:var(--font-mono);font-size:11px;color:var(--text-dim);
+  background:var(--bg-elevated);padding:1px 7px;border-radius:20px;border:1px solid var(--border-subtle);
+}
+
+/* ── STUDENT GRID ─────────────────────────── */
+.students-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin-bottom:28px}
+.empty-state{
+  grid-column:1/-1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:56px 24px;border:1px dashed var(--border-subtle);border-radius:var(--r-xl);gap:12px;
+}
+.empty-icon{font-size:36px;opacity:0.4}
+.empty-text{font-size:14px;color:var(--text-muted);text-align:center}
+.empty-hint{font-size:12px;color:var(--text-dim);text-align:center}
+
+/* ── STUDENT CARD ─────────────────────────── */
+.student-card{
+  background:var(--bg-surface);border:1px solid var(--border-subtle);
+  border-radius:var(--r-xl);padding:16px;
+  display:flex;flex-direction:column;gap:12px;
+  position:relative;transition:border-color 0.25s,box-shadow 0.25s,transform 0.2s;
+  animation:cardIn 0.3s ease both;
+}
+@keyframes cardIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.student-card:hover{border-color:var(--border-soft);box-shadow:0 4px 24px rgba(0,0,0,0.3);transform:translateY(-1px)}
+.student-card.is-muted{border-color:var(--red-border)}
+.student-card.is-cam{border-color:var(--green-border)}
+.student-card.is-muted.is-cam{border-color:var(--amber-border)}
+
+.card-stripe{
+  position:absolute;top:0;left:16px;right:16px;height:2px;
+  border-radius:0 0 2px 2px;background:var(--border-subtle);transition:background 0.3s;
+}
+.student-card.is-cam .card-stripe{background:var(--green)}
+.student-card.is-muted .card-stripe{background:var(--red)}
+.student-card.is-muted.is-cam .card-stripe{background:linear-gradient(90deg,var(--red),var(--amber),var(--green))}
+
+.card-head{display:flex;align-items:center;gap:10px}
+.avatar{
+  width:38px;height:38px;border-radius:12px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:13px;font-weight:600;color:#fff;flex-shrink:0;position:relative;
+}
+.card-info{flex:1;min-width:0}
+.card-name{font-size:14px;font-weight:600;letter-spacing:-0.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card-time{font-size:11px;color:var(--text-muted);margin-top:1px}
+
+/* Badges */
+.card-badges{display:flex;gap:5px;flex-wrap:wrap}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:600;padding:3px 8px;border-radius:20px;border:1px solid transparent;letter-spacing:0.2px;text-transform:uppercase}
+.b-live{background:var(--green-bg);color:var(--green);border-color:var(--green-border)}
+.b-muted{background:var(--red-bg);color:var(--red);border-color:var(--red-border)}
+.b-cam{background:var(--green-bg);color:var(--green);border-color:var(--green-border)}
+.b-nocam{background:var(--bg-elevated);color:var(--text-muted);border-color:var(--border-subtle)}
+.b-rec{background:var(--red-bg);color:var(--red);border-color:var(--red-border)}
+.b-comments{background:var(--amber-bg);color:var(--amber);border-color:var(--amber-border)}
+.b-audio{background:var(--purple-bg);color:var(--purple);border-color:var(--purple-border)}
+
+/* Recording indicator pulse */
+.rec-pulse{animation:recblink 1s ease-in-out infinite}
+@keyframes recblink{0%,100%{opacity:1}50%{opacity:0.4}}
+
+/* Video preview */
+.video-preview-wrap{
+  width:100%;border-radius:var(--r-lg);overflow:hidden;
+  background:#000;position:relative;
+  border:1px solid var(--border-subtle);
+  display:none;
+}
+.video-preview-wrap.visible{display:block}
+.video-preview{width:100%;height:140px;object-fit:cover;display:block}
+.video-label{
+  position:absolute;top:8px;left:8px;
+  background:rgba(0,0,0,0.7);backdrop-filter:blur(4px);
+  color:var(--red);font-size:10px;font-weight:700;
+  padding:2px 8px;border-radius:20px;
+  display:flex;align-items:center;gap:5px;letter-spacing:0.5px;
+}
+.video-label-dot{width:5px;height:5px;border-radius:50%;background:var(--red);animation:livepulse 1s infinite}
+.video-duration{
+  position:absolute;bottom:8px;right:8px;
+  background:rgba(0,0,0,0.7);backdrop-filter:blur(4px);
+  color:#fff;font-size:10px;font-family:var(--font-mono);
+  padding:2px 7px;border-radius:20px;
+}
+
+/* Audio visualizer */
+.audio-vis-wrap{
+  display:none;align-items:center;gap:3px;
+  padding:8px 12px;background:var(--purple-bg);
+  border:1px solid var(--purple-border);border-radius:var(--r-md);
+  height:36px;
+}
+.audio-vis-wrap.visible{display:flex}
+.audio-bar{
+  width:3px;border-radius:2px;
+  background:var(--purple);
+  animation:audiobar 0.8s ease-in-out infinite alternate;
+  min-height:4px;
+}
+.audio-bar:nth-child(1){animation-duration:0.6s;animation-delay:0s}
+.audio-bar:nth-child(2){animation-duration:0.8s;animation-delay:0.1s}
+.audio-bar:nth-child(3){animation-duration:0.5s;animation-delay:0.05s}
+.audio-bar:nth-child(4){animation-duration:0.9s;animation-delay:0.15s}
+.audio-bar:nth-child(5){animation-duration:0.7s;animation-delay:0.08s}
+.audio-bar:nth-child(6){animation-duration:0.6s;animation-delay:0.2s}
+.audio-bar:nth-child(7){animation-duration:0.8s;animation-delay:0.03s}
+.audio-bar:nth-child(8){animation-duration:0.5s;animation-delay:0.12s}
+@keyframes audiobar{from{height:4px}to{height:22px}}
+.audio-vis-label{font-size:10px;font-weight:600;color:var(--purple);margin-left:6px;letter-spacing:0.5px;white-space:nowrap;text-transform:uppercase}
+
+/* Saved recordings list */
+.recordings-list{display:flex;flex-direction:column;gap:5px}
+.recording-item{
+  display:flex;align-items:center;gap:8px;
+  padding:7px 10px;border-radius:var(--r-md);
+  background:var(--bg-elevated);border:1px solid var(--border-subtle);
+  font-size:11px;
+}
+.rec-icon{font-size:13px;flex-shrink:0}
+.rec-info{flex:1;min-width:0}
+.rec-name{color:var(--text-primary);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rec-meta{font-size:10px;color:var(--text-muted);margin-top:1px}
+.rec-download{
+  font-size:10px;padding:3px 8px;border-radius:var(--r-sm);
+  background:var(--accent-dim);color:var(--accent);
+  border:1px solid var(--accent-glow);cursor:pointer;font-weight:600;
+  text-decoration:none;white-space:nowrap;
+  transition:background 0.15s;
+}
+.rec-download:hover{background:rgba(0,212,170,0.22)}
+
+/* Toggle controls */
+.card-controls{display:flex;gap:6px}
+.ctrl-btn{
+  flex:1;font-family:var(--font-body);
+  font-size:11px;font-weight:600;padding:7px 4px;border-radius:var(--r-sm);
+  border:1px solid var(--border-subtle);background:var(--bg-elevated);color:var(--text-secondary);
+  cursor:pointer;text-align:center;transition:all 0.18s;letter-spacing:0.2px;
+}
+.ctrl-btn:hover{border-color:var(--border-mid);background:var(--bg-hover);color:var(--text-primary)}
+.ctrl-btn.is-muted{background:var(--red-bg);border-color:var(--red-border);color:var(--red)}
+.ctrl-btn.is-cam{background:var(--green-bg);border-color:var(--green-border);color:var(--green)}
+
+/* Reactions */
+.card-reactions{display:flex;gap:4px;flex-wrap:wrap}
+.rxn{
+  display:inline-flex;align-items:center;gap:3px;
+  font-size:14px;padding:4px 8px;border-radius:var(--r-sm);
+  border:1px solid var(--border-subtle);background:var(--bg-elevated);
+  cursor:pointer;color:var(--text-secondary);transition:all 0.15s;line-height:1;
+}
+.rxn:hover{border-color:var(--border-mid);background:var(--bg-hover);transform:scale(1.08)}
+.rxn:active{transform:scale(0.95)}
+.rxn-n{font-family:var(--font-mono);font-size:10px;font-weight:500;color:var(--accent)}
+
+/* Divider */
+.card-divider{height:1px;background:var(--border-subtle)}
+
+/* Comment input */
+.card-comment{display:flex;gap:6px}
+.comment-input{
+  flex:1;font-family:var(--font-body);font-size:12px;
+  padding:7px 10px;border-radius:var(--r-sm);
+  border:1px solid var(--border-subtle);background:var(--bg-input);color:var(--text-primary);
+  outline:none;transition:border-color 0.18s;
+}
+.comment-input:focus{border-color:var(--accent)}
+.comment-input::placeholder{color:var(--text-dim)}
+.comment-save-btn{
+  padding:7px 10px;border-radius:var(--r-sm);
+  border:1px solid var(--border-subtle);background:var(--bg-elevated);color:var(--text-muted);
+  cursor:pointer;font-size:12px;font-weight:500;font-family:var(--font-body);
+  transition:all 0.15s;
+}
+.comment-save-btn:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-dim)}
+.last-comment{font-size:11px;color:var(--text-muted);display:flex;align-items:flex-start;gap:5px;line-height:1.4}
+
+/* ── LOG PANEL ─────────────────────────────── */
+.log-panel{background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:var(--r-xl);overflow:hidden}
+.log-head{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 20px;border-bottom:1px solid var(--border-subtle);background:var(--bg-elevated);
+}
+.log-head-left{display:flex;align-items:center;gap:10px}
+.log-title{font-size:13px;font-weight:600;letter-spacing:-0.2px}
+.log-count-badge{
+  font-family:var(--font-mono);font-size:10px;padding:2px 8px;border-radius:20px;
+  background:var(--accent-dim);color:var(--accent);border:1px solid var(--accent-glow);
+}
+.log-body{max-height:220px;overflow-y:auto}
+.log-body::-webkit-scrollbar{width:4px}
+.log-body::-webkit-scrollbar-thumb{background:var(--border-soft);border-radius:2px}
+.log-empty{padding:32px;text-align:center;font-size:13px;color:var(--text-muted)}
+.log-row{
+  display:grid;grid-template-columns:52px 110px 90px 1fr;
+  align-items:center;gap:12px;padding:9px 20px;
+  border-bottom:1px solid var(--border-subtle);font-size:12px;
+  transition:background 0.12s;animation:logRowIn 0.25s ease both;
+}
+@keyframes logRowIn{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
+.log-row:last-child{border-bottom:none}
+.log-row:hover{background:var(--bg-elevated)}
+.log-time{font-family:var(--font-mono);font-size:10px;color:var(--text-muted)}
+.log-name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.log-tag{display:inline-flex;align-items:center;font-size:10px;font-weight:600;padding:2px 8px;border-radius:20px;border:1px solid;letter-spacing:0.3px;text-transform:uppercase;justify-self:start}
+.log-tag.mute{color:var(--red);background:var(--red-bg);border-color:var(--red-border)}
+.log-tag.unmute{color:var(--green);background:var(--green-bg);border-color:var(--green-border)}
+.log-tag.cam-on{color:var(--green);background:var(--green-bg);border-color:var(--green-border)}
+.log-tag.cam-off{color:var(--text-muted);background:var(--bg-elevated);border-color:var(--border-subtle)}
+.log-tag.react{color:var(--blue);background:var(--blue-bg);border-color:var(--blue-border)}
+.log-tag.comment{color:var(--amber);background:var(--amber-bg);border-color:var(--amber-border)}
+.log-tag.join{color:var(--accent);background:var(--accent-dim);border-color:var(--accent-glow)}
+.log-tag.leave{color:var(--text-muted);background:var(--bg-elevated);border-color:var(--border-subtle)}
+.log-tag.video-saved{color:var(--green);background:var(--green-bg);border-color:var(--green-border)}
+.log-tag.audio-saved{color:var(--purple);background:var(--purple-bg);border-color:var(--purple-border)}
+.log-detail{color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ── PERMISSION BANNER ─────────────────────── */
+.perm-banner{
+  display:none;
+  background:var(--amber-bg);border:1px solid var(--amber-border);
+  border-radius:var(--r-lg);padding:14px 18px;margin-bottom:20px;
+  font-size:13px;color:var(--amber);gap:10px;align-items:center;
+  animation:cardIn 0.3s ease;
+}
+.perm-banner.visible{display:flex}
+
+/* ── TOAST ─────────────────────────────── */
+.toast{
+  position:fixed;bottom:24px;right:24px;z-index:999;
+  display:flex;align-items:center;gap:10px;
+  padding:12px 16px;border-radius:var(--r-lg);
+  background:var(--bg-elevated);border:1px solid var(--border-mid);
+  box-shadow:0 8px 32px rgba(0,0,0,0.5);
+  font-size:13px;color:var(--text-primary);
+  transform:translateY(80px);opacity:0;
+  transition:all 0.3s cubic-bezier(0.34,1.56,0.64,1);pointer-events:none;
+  max-width:320px;
+}
+.toast.show{transform:translateY(0);opacity:1}
+.toast-icon{font-size:16px;flex-shrink:0}
+
+/* ── MEDIA: RECORDINGS PANEL ─────────────── */
+.recordings-panel{
+  background:var(--bg-surface);border:1px solid var(--border-subtle);
+  border-radius:var(--r-xl);overflow:hidden;margin-bottom:24px;
+  display:none;
+}
+.recordings-panel.visible{display:block}
+.rp-head{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 20px;border-bottom:1px solid var(--border-subtle);background:var(--bg-elevated);
+}
+.rp-title{font-size:13px;font-weight:600}
+.rp-body{padding:16px 20px;display:flex;flex-direction:column;gap:8px}
+.rp-item{
+  display:flex;align-items:center;gap:12px;
+  padding:10px 14px;border-radius:var(--r-md);
+  background:var(--bg-elevated);border:1px solid var(--border-subtle);
+  transition:border-color 0.15s;
+}
+.rp-item:hover{border-color:var(--border-soft)}
+.rp-icon{font-size:20px;flex-shrink:0}
+.rp-info{flex:1;min-width:0}
+.rp-name{font-size:12px;font-weight:600;color:var(--text-primary)}
+.rp-meta{font-size:11px;color:var(--text-muted);margin-top:1px}
+.rp-actions{display:flex;gap:6px;flex-shrink:0}
+.rp-play{
+  font-size:11px;padding:4px 10px;border-radius:var(--r-sm);
+  background:var(--accent-dim);color:var(--accent);
+  border:1px solid var(--accent-glow);cursor:pointer;font-weight:600;font-family:var(--font-body);
+  transition:background 0.15s;
+}
+.rp-play:hover{background:rgba(0,212,170,0.22)}
+.rp-dl{
+  font-size:11px;padding:4px 10px;border-radius:var(--r-sm);
+  background:var(--green-bg);color:var(--green);
+  border:1px solid var(--green-border);cursor:pointer;font-weight:600;font-family:var(--font-body);
+  text-decoration:none;transition:background 0.15s;display:inline-flex;align-items:center;
+}
+.rp-dl:hover{background:rgba(34,211,160,0.22)}
+.rp-empty{font-size:13px;color:var(--text-muted);padding:12px 0;text-align:center}
+</style>
+</head>
+<body>
+
+<!-- NAVBAR -->
+<nav class="navbar">
+  <div class="nav-brand">
+    <div class="brand-mark">CP</div>
+    <span class="brand-name">ClassPulse</span>
+  </div>
+  <div class="nav-center">
+    <div class="live-pill" id="live-pill"><div class="live-dot"></div>LIVE</div>
+    <div class="timer-mono" id="timer-disp">00:00</div>
+  </div>
+  <div class="nav-right">
+    <button class="btn btn-primary" id="sess-btn" onclick="toggleSession()">
+      <svg viewBox="0 0 16 16" fill="currentColor"><polygon points="5,3 13,8 5,13"/></svg>
+      Start Session
+    </button>
+  </div>
+</nav>
+
+<div class="page">
+
+  <!-- Permission Banner -->
+  <div class="perm-banner" id="perm-banner">
+    <span>⚠️</span>
+    <span id="perm-msg">Camera & microphone access is required for recording. Please allow access when prompted.</span>
+  </div>
+
+  <!-- Header -->
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Live Classroom</h1>
+      <p class="page-subtitle" id="sess-status">Start a session to begin tracking student activity</p>
+    </div>
+    <div class="page-actions">
+      <button class="btn" onclick="addDemo()">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="5" r="3"/><path d="M2 14c0-3.3 2.7-6 6-6s6 2.7 6 6"/></svg>
+        Demo Class
+      </button>
+      <button class="btn btn-export" onclick="exportXLSX()">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 10V3M5 7l3 3 3-3"/><rect x="2" y="11" width="12" height="3" rx="1"/></svg>
+        Export Excel
+      </button>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-row">
+    <div class="stat-card"><div class="stat-icon">👥</div><div class="stat-value" id="s-total">0</div><div class="stat-label">Students</div></div>
+    <div class="stat-card"><div class="stat-icon">🔇</div><div class="stat-value" id="s-muted">0</div><div class="stat-label">Muted</div></div>
+    <div class="stat-card"><div class="stat-icon">📹</div><div class="stat-value" id="s-cam">0</div><div class="stat-label">Camera On</div></div>
+    <div class="stat-card"><div class="stat-icon">👍</div><div class="stat-value" id="s-react">0</div><div class="stat-label">Reactions</div></div>
+    <div class="stat-card"><div class="stat-icon">💬</div><div class="stat-value" id="s-comments">0</div><div class="stat-label">Comments</div></div>
+    <div class="stat-card"><div class="stat-icon">⚡</div><div class="stat-value" id="s-events">0</div><div class="stat-label">Total Events</div></div>
+  </div>
+
+  <!-- Add Student -->
+  <div class="add-bar">
+    <div class="add-input-wrap">
+      <span style="font-size:16px;opacity:0.4">✦</span>
+      <input class="add-input" id="name-inp" type="text"
+        placeholder="Enter student name and press Enter…"
+        onkeydown="if(event.key==='Enter')addStudent()"/>
+    </div>
+    <div class="divider-v"></div>
+    <button class="btn btn-primary btn-sm" onclick="addStudent()">Add Student</button>
+  </div>
+
+  <!-- Students -->
+  <div class="sec-label">Students <span class="sec-count" id="student-count">0</span></div>
+  <div class="students-grid" id="students-grid">
+    <div class="empty-state">
+      <div class="empty-icon">🎓</div>
+      <div class="empty-text">No students yet</div>
+      <div class="empty-hint">Add students above — camera & mic will record when toggled on</div>
+    </div>
+  </div>
+
+  <!-- Recordings Panel -->
+  <div class="sec-label" id="rec-sec-label" style="display:none">Saved Recordings <span class="sec-count" id="rec-count">0</span></div>
+  <div class="recordings-panel" id="recordings-panel">
+    <div class="rp-head">
+      <span class="rp-title">📼 All Recordings</span>
+      <span style="font-size:11px;color:var(--text-muted)">Auto-saved when camera/mic turned off</span>
+    </div>
+    <div class="rp-body" id="rp-body">
+      <div class="rp-empty">No recordings yet</div>
+    </div>
+  </div>
+
+  <!-- Activity Log -->
+  <div class="sec-label">Activity Log</div>
+  <div class="log-panel">
+    <div class="log-head">
+      <div class="log-head-left">
+        <span class="log-title">Event Timeline</span>
+        <span class="log-count-badge" id="log-count">0</span>
+      </div>
+      <button class="btn btn-sm" onclick="clearLog()">Clear log</button>
+    </div>
+    <div class="log-body" id="log-body">
+      <div class="log-empty">No activity yet — events appear here in real time</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast">
+  <span class="toast-icon" id="toast-icon">✓</span>
+  <span id="toast-msg">Done</span>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════
+   CONSTANTS & STATE
+═══════════════════════════════════════════ */
+const EMOJIS = [
+  {e:'👍',l:'Like'},{e:'❤️',l:'Love'},{e:'🤔',l:'Confused'},
+  {e:'✋',l:'Raise'},{e:'👏',l:'Clap'},{e:'😮',l:'Wow'}
+];
+const GRADIENTS = [
+  ['#00d4aa','#0080ff'],['#f97316','#ef4444'],['#a78bfa','#ec4899'],
+  ['#fbbf24','#f97316'],['#34d399','#059669'],['#60a5fa','#8b5cf6'],
+  ['#fb7185','#f43f5e'],['#38bdf8','#0ea5e9']
+];
+
+let students    = {};  // id → student obj
+let events      = [];  // all events
+let recordings  = [];  // saved media blobs
+let sessionOn   = false;
+let sessionStart= null;
+let timerInt    = null;
+
+// MediaRecorder state per student
+let videoRecorders = {};  // id → {recorder, chunks, stream, startTime, durationInterval}
+let audioRecorders = {};  // id → {recorder, chunks, stream, startTime, durationInterval}
+
+/* ═══════════════════════════════════════════
+   HELPERS
+═══════════════════════════════════════════ */
+const uid      = () => '_'+Math.random().toString(36).slice(2,8);
+const now      = () => new Date();
+const fmt      = d  => d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+const fmtFull  = d  => d.toLocaleDateString()+' '+d.toLocaleTimeString();
+const fmtDur   = s  => `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+const initials = n  => n.split(' ').map(w=>w[0]||'').join('').toUpperCase().slice(0,2);
+function gradFor(n) {
+  let h=0; for(const c of n) h=(h*31+c.charCodeAt(0))&0xffff;
+  return GRADIENTS[h%GRADIENTS.length];
+}
+
+/* ═══════════════════════════════════════════
+   TOAST
+═══════════════════════════════════════════ */
+let toastT;
+function toast(msg,icon='✓'){
+  const el=document.getElementById('toast');
+  document.getElementById('toast-msg').textContent=msg;
+  document.getElementById('toast-icon').textContent=icon;
+  el.classList.add('show');
+  clearTimeout(toastT);
+  toastT=setTimeout(()=>el.classList.remove('show'),3000);
+}
+
+/* ═══════════════════════════════════════════
+   EVENTS LOG
+═══════════════════════════════════════════ */
+function logEvent(id,type,detail){
+  events.push({time:now(),id,name:students[id]?.name||'?',type,detail});
+  renderLog();
+  updateStats();
+}
+
+/* ═══════════════════════════════════════════
+   ADD / REMOVE STUDENT
+═══════════════════════════════════════════ */
+function addStudent(nameArg){
+  const name=(nameArg||document.getElementById('name-inp').value).trim();
+  if(!name) return;
+  const id=uid();
+  students[id]={
+    id,name,muted:false,cam:false,
+    reactions:Object.fromEntries(EMOJIS.map(e=>[e.e,0])),
+    comments:[],joinTime:now(),
+    videoCount:0,audioCount:0
+  };
+  logEvent(id,'join','Joined the session');
+  document.getElementById('name-inp').value='';
+  renderGrid();
+}
+
+function removeStudent(id){
+  // stop any active recordings first
+  if(videoRecorders[id]) stopVideoRecording(id,false);
+  if(audioRecorders[id]) stopAudioRecording(id,false);
+  logEvent(id,'leave','Removed from session');
+  delete students[id];
+  renderGrid();
+}
+
+/* ═══════════════════════════════════════════
+   CAMERA RECORDING
+═══════════════════════════════════════════ */
+async function toggleCam(id){
+  const s=students[id];
+  if(!s.cam){
+    // Turn ON → start recording
+    try{
+      const stream=await navigator.mediaDevices.getUserMedia({video:true,audio:false});
+      s.cam=true;
+      logEvent(id,'cam-on','Camera turned on — recording started');
+
+      const chunks=[];
+      const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
+        ? 'video/webm;codecs=vp9' : 'video/webm';
+      const recorder=new MediaRecorder(stream,{mimeType});
+      recorder.ondataavailable=e=>{ if(e.data.size>0) chunks.push(e.data); };
+      recorder.onstop=()=>{
+        const blob=new Blob(chunks,{type:mimeType});
+        saveRecording(id,'video',blob,'webm');
+      };
+      recorder.start(1000);
+
+      const startTime=now();
+      const durEl=document.getElementById('vdur_'+id);
+      const durInt=setInterval(()=>{
+        const s=Math.floor((now()-startTime)/1000);
+        if(durEl) durEl.textContent=fmtDur(s);
+      },1000);
+
+      videoRecorders[id]={recorder,chunks,stream,startTime,durationInterval:durInt};
+
+      // Attach stream to video element
+      const vid=document.getElementById('vprev_'+id);
+      if(vid){ vid.srcObject=stream; vid.play().catch(()=>{}); }
+      document.getElementById('vwrap_'+id)?.classList.add('visible');
+
+    } catch(err){
+      showPermBanner('Camera access denied. Please allow camera permission in your browser.');
+      toast('Camera permission denied','⚠️');
+    }
+  } else {
+    // Turn OFF → stop recording
+    stopVideoRecording(id,true);
+  }
+  renderGrid();
+}
+
+function stopVideoRecording(id, doLog){
+  const rec=videoRecorders[id];
+  if(!rec) return;
+  clearInterval(rec.durationInterval);
+  if(rec.recorder.state!=='inactive') rec.recorder.stop();
+  rec.stream.getTracks().forEach(t=>t.stop());
+  delete videoRecorders[id];
+  const vid=document.getElementById('vprev_'+id);
+  if(vid){ vid.srcObject=null; }
+  document.getElementById('vwrap_'+id)?.classList.remove('visible');
+  if(doLog){ students[id].cam=false; logEvent(id,'cam-off','Camera off — video saved'); }
+}
+
+/* ═══════════════════════════════════════════
+   AUDIO RECORDING
+═══════════════════════════════════════════ */
+async function toggleMute(id){
+  const s=students[id];
+  if(s.muted){
+    // Unmute → start audio recording
+    try{
+      const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+      s.muted=false;
+      logEvent(id,'unmute','Microphone unmuted — audio recording started');
+
+      const chunks=[];
+      const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+        ? 'audio/webm;codecs=opus' : 'audio/webm';
+      const recorder=new MediaRecorder(stream,{mimeType});
+      recorder.ondataavailable=e=>{ if(e.data.size>0) chunks.push(e.data); };
+      recorder.onstop=()=>{
+        const blob=new Blob(chunks,{type:mimeType});
+        saveRecording(id,'audio',blob,'webm');
+      };
+      recorder.start(1000);
+
+      const startTime=now();
+      audioRecorders[id]={recorder,chunks,stream,startTime};
+
+      document.getElementById('avis_'+id)?.classList.add('visible');
+
+    } catch(err){
+      showPermBanner('Microphone access denied. Please allow microphone permission in your browser.');
+      toast('Microphone permission denied','⚠️');
+    }
+  } else {
+    // Mute → stop audio recording
+    stopAudioRecording(id,true);
+  }
+  renderGrid();
+}
+
+function stopAudioRecording(id, doLog){
+  const rec=audioRecorders[id];
+  if(!rec) return;
+  if(rec.recorder.state!=='inactive') rec.recorder.stop();
+  rec.stream.getTracks().forEach(t=>t.stop());
+  delete audioRecorders[id];
+  document.getElementById('avis_'+id)?.classList.remove('visible');
+  if(doLog){ students[id].muted=true; logEvent(id,'mute','Microphone muted — audio saved'); }
+}
+
+/* ═══════════════════════════════════════════
+   SAVE RECORDING
+═══════════════════════════════════════════ */
+function saveRecording(id,type,blob,ext){
+  const s=students[id];
+  if(!s) return;
+  const count = type==='video' ? ++s.videoCount : ++s.audioCount;
+  const timestamp=fmt(now()).replace(/:/g,'-').replace(/\s/g,'_');
+  const filename=`${s.name.replace(/\s+/g,'_')}_${type}_${count}_${timestamp}.${ext}`;
+  const url=URL.createObjectURL(blob);
+  const duration=type==='video'
+    ? (videoRecorders[id] ? Math.floor((now()-(videoRecorders[id]?.startTime||now()))/1000) : 0)
+    : (audioRecorders[id] ? Math.floor((now()-(audioRecorders[id]?.startTime||now()))/1000) : 0);
+
+  recordings.push({id,name:s.name,type,filename,url,blob,savedAt:now(),
+    size:Math.round(blob.size/1024), duration});
+
+  // Auto-download
+  const a=document.createElement('a');
+  a.href=url; a.download=filename; a.click();
+
+  logEvent(id, type==='video'?'video-saved':'audio-saved',
+    `${type==='video'?'📹 Video':'🎙 Audio'} saved: ${filename}`);
+
+  toast(`${type==='video'?'📹 Video':'🎙 Audio'} saved for ${s.name}`, type==='video'?'📹':'🎙');
+  renderRecordings();
+  renderGrid();
+}
+
+/* ═══════════════════════════════════════════
+   REACTIONS & COMMENTS
+═══════════════════════════════════════════ */
+function addReaction(id,emoji){
+  students[id].reactions[emoji]++;
+  const lbl=EMOJIS.find(e=>e.e===emoji)?.l||emoji;
+  logEvent(id,'react',emoji+' '+lbl);
+  renderGrid();
+}
+
+function addComment(id){
+  const inp=document.getElementById('ci_'+id);
+  const text=inp.value.trim();
+  if(!text) return;
+  students[id].comments.push({time:now(),text});
+  logEvent(id,'comment',text);
+  inp.value=''; renderGrid();
+}
+
+/* ═══════════════════════════════════════════
+   RENDER STUDENT GRID
+═══════════════════════════════════════════ */
+function renderGrid(){
+  const grid=document.getElementById('students-grid');
+  const ids=Object.keys(students);
+  document.getElementById('student-count').textContent=ids.length;
+
+  if(!ids.length){
+    grid.innerHTML=`<div class="empty-state">
+      <div class="empty-icon">🎓</div>
+      <div class="empty-text">No students yet</div>
+      <div class="empty-hint">Add students above — camera & mic will record when toggled on</div>
+    </div>`;
+    updateStats(); return;
+  }
+
+  grid.innerHTML=ids.map(id=>{
+    const s=students[id];
+    const [c1,c2]=gradFor(s.name);
+    const cardCls=[s.muted?'is-muted':'',s.cam?'is-cam':''].filter(Boolean).join(' ');
+    const lastCmt=s.comments.length?s.comments[s.comments.length-1].text:'';
+    const isVidRec=!!videoRecorders[id];
+    const isAudRec=!!audioRecorders[id];
+
+    const rxnHTML=EMOJIS.map(e=>{
+      const c=s.reactions[e.e]||0;
+      return `<button class="rxn" onclick="addReaction('${id}','${e.e}')" title="${e.l}">
+        ${e.e}${c>0?`<span class="rxn-n">${c}</span>`:''}
+      </button>`;
+    }).join('');
+
+    const audioBars=Array.from({length:8},(_,i)=>`<div class="audio-bar" style="animation-delay:${i*0.07}s"></div>`).join('');
+
+    return `
+    <div class="student-card ${cardCls}" id="card_${id}">
+      <div class="card-stripe"></div>
+
+      <div class="card-head">
+        <div class="avatar" style="background:linear-gradient(135deg,${c1},${c2})">${initials(s.name)}</div>
+        <div class="card-info">
+          <div class="card-name" title="${s.name}">${s.name}</div>
+          <div class="card-time">Joined ${fmt(s.joinTime)}</div>
+        </div>
+        <button class="btn-icon" onclick="removeStudent('${id}')" title="Remove">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5">
+            <line x1="1" y1="1" x2="11" y2="11"/><line x1="11" y1="1" x2="1" y2="11"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="card-badges">
+        <span class="badge ${s.muted?'b-muted':'b-live'}">${s.muted?'🔇 Muted':'🎙 Live'}</span>
+        <span class="badge ${s.cam?'b-cam':'b-nocam'}">${s.cam?'📹 Cam On':'📷 Off'}</span>
+        ${isVidRec?`<span class="badge b-rec rec-pulse">⏺ Recording</span>`:''}
+        ${isAudRec?`<span class="badge b-audio rec-pulse">🎙 Recording</span>`:''}
+        ${s.comments.length?`<span class="badge b-comments">💬 ${s.comments.length}</span>`:''}
+        ${s.videoCount>0?`<span class="badge" style="background:var(--green-bg);color:var(--green);border-color:var(--green-border)">📹 ${s.videoCount} vid</span>`:''}
+        ${s.audioCount>0?`<span class="badge" style="background:var(--purple-bg);color:var(--purple);border-color:var(--purple-border)">🎙 ${s.audioCount} audio</span>`:''}
+      </div>
+
+      <!-- Video Preview -->
+      <div class="video-preview-wrap ${s.cam?'visible':''}" id="vwrap_${id}">
+        <video class="video-preview" id="vprev_${id}" autoplay muted playsinline></video>
+        <div class="video-label"><div class="video-label-dot"></div>REC</div>
+        <div class="video-duration" id="vdur_${id}">00:00</div>
+      </div>
+
+      <!-- Audio Visualizer -->
+      <div class="audio-vis-wrap ${!s.muted&&isAudRec?'visible':''}" id="avis_${id}">
+        ${audioBars}
+        <span class="audio-vis-label">Recording audio…</span>
+      </div>
+
+      <!-- Controls -->
+      <div class="card-controls">
+        <button class="ctrl-btn ${s.muted?'is-muted':''}" onclick="toggleMute('${id}')">
+          ${s.muted?'🔇 Unmute & Rec':'🎙 Mute & Save'}
+        </button>
+        <button class="ctrl-btn ${s.cam?'is-cam':''}" onclick="toggleCam('${id}')">
+          ${s.cam?'📹 Stop & Save':'📷 Cam & Rec'}
+        </button>
+      </div>
+
+      <!-- Reactions -->
+      <div class="card-reactions">${rxnHTML}</div>
+
+      <div class="card-divider"></div>
+
+      <!-- Comment -->
+      <div class="card-comment">
+        <input class="comment-input" id="ci_${id}" placeholder="Add a note…"
+          onkeydown="if(event.key==='Enter')addComment('${id}')"/>
+        <button class="comment-save-btn" onclick="addComment('${id}')">Save</button>
+      </div>
+      ${lastCmt?`<div class="last-comment"><span style="color:var(--text-dim)">💬</span><span>${lastCmt.slice(0,60)}${lastCmt.length>60?'…':''}</span></div>`:''}
+    </div>`;
+  }).join('');
+
+  // Re-attach live streams (after innerHTML reset)
+  ids.forEach(id=>{
+    if(videoRecorders[id]){
+      const vid=document.getElementById('vprev_'+id);
+      if(vid && !vid.srcObject){
+        vid.srcObject=videoRecorders[id].stream;
+        vid.play().catch(()=>{});
+      }
+    }
+  });
+
+  updateStats();
+}
+
+/* ═══════════════════════════════════════════
+   RENDER RECORDINGS PANEL
+═══════════════════════════════════════════ */
+function renderRecordings(){
+  const panel=document.getElementById('recordings-panel');
+  const secLabel=document.getElementById('rec-sec-label');
+  const body=document.getElementById('rp-body');
+  const countEl=document.getElementById('rec-count');
+
+  if(!recordings.length){
+    panel.classList.remove('visible');
+    secLabel.style.display='none';
+    return;
+  }
+  panel.classList.add('visible');
+  secLabel.style.display='flex';
+  countEl.textContent=recordings.length;
+
+  body.innerHTML=[...recordings].reverse().map((r,i)=>{
+    const isVideo=r.type==='video';
+    const icon=isVideo?'🎬':'🎙';
+    return `<div class="rp-item">
+      <span class="rp-icon">${icon}</span>
+      <div class="rp-info">
+        <div class="rp-name">${r.filename}</div>
+        <div class="rp-meta">${r.name} · ${isVideo?'Video':'Audio'} · ${r.size} KB · Saved ${fmt(r.savedAt)}</div>
+      </div>
+      <div class="rp-actions">
+        <a class="rp-dl" href="${r.url}" download="${r.filename}">⬇ Download</a>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+/* ═══════════════════════════════════════════
+   RENDER LOG
+═══════════════════════════════════════════ */
+function renderLog(){
+  const body=document.getElementById('log-body');
+  document.getElementById('log-count').textContent=events.length;
+  if(!events.length){
+    body.innerHTML='<div class="log-empty">No activity yet — events appear here in real time</div>';
+    return;
+  }
+  body.innerHTML=[...events].reverse().slice(0,100).map(e=>`
+    <div class="log-row">
+      <span class="log-time">${fmt(e.time)}</span>
+      <span class="log-name">${e.name}</span>
+      <span class="log-tag ${e.type.replace('-','')}">${e.type}</span>
+      <span class="log-detail">${e.detail}</span>
+    </div>`).join('');
+}
+
+/* ═══════════════════════════════════════════
+   UPDATE STATS
+═══════════════════════════════════════════ */
+function updateStats(){
+  const ids=Object.keys(students);
+  document.getElementById('s-total').textContent   =ids.length;
+  document.getElementById('s-muted').textContent   =ids.filter(id=>students[id].muted).length;
+  document.getElementById('s-cam').textContent     =ids.filter(id=>students[id].cam).length;
+  document.getElementById('s-react').textContent   =events.filter(e=>e.type==='react').length;
+  document.getElementById('s-comments').textContent=events.filter(e=>e.type==='comment').length;
+  document.getElementById('s-events').textContent  =events.length;
+}
+
+/* ═══════════════════════════════════════════
+   SESSION TIMER
+═══════════════════════════════════════════ */
+function toggleSession(){
+  sessionOn=!sessionOn;
+  const btn=document.getElementById('sess-btn');
+  const pill=document.getElementById('live-pill');
+  const disp=document.getElementById('timer-disp');
+  const sub=document.getElementById('sess-status');
+  if(sessionOn){
+    sessionStart=now();
+    btn.innerHTML=`<svg viewBox="0 0 16 16" fill="currentColor" width="14" height="14"><rect x="3" y="2" width="4" height="12" rx="1"/><rect x="9" y="2" width="4" height="12" rx="1"/></svg> End Session`;
+    btn.className='btn btn-danger';
+    pill.classList.add('on'); disp.classList.add('on');
+    sub.textContent='Session live since '+fmt(sessionStart)+' — tracking activity & recordings';
+    clearInterval(timerInt);
+    timerInt=setInterval(()=>{
+      const d=Math.floor((now()-sessionStart)/1000);
+      disp.textContent=fmtDur(d);
+    },1000);
+  } else {
+    clearInterval(timerInt);
+    // Stop all active recordings
+    Object.keys(videoRecorders).forEach(id=>stopVideoRecording(id,true));
+    Object.keys(audioRecorders).forEach(id=>stopAudioRecording(id,true));
+    btn.innerHTML=`<svg viewBox="0 0 16 16" fill="currentColor" width="14" height="14"><polygon points="5,3 13,8 5,13"/></svg> Start Session`;
+    btn.className='btn btn-primary';
+    pill.classList.remove('on'); disp.classList.remove('on');
+    sub.textContent='Session ended at '+fmt(now())+' — all recordings auto-saved';
+    toast('Session ended — all recordings saved!','✅');
+    renderGrid();
+  }
+}
+
+/* ═══════════════════════════════════════════
+   PERMISSION BANNER
+═══════════════════════════════════════════ */
+function showPermBanner(msg){
+  const b=document.getElementById('perm-banner');
+  document.getElementById('perm-msg').textContent=msg;
+  b.classList.add('visible');
+  setTimeout(()=>b.classList.remove('visible'),6000);
+}
+
+/* ═══════════════════════════════════════════
+   CLEAR LOG
+═══════════════════════════════════════════ */
+function clearLog(){
+  events=[];
+  renderLog();
+  updateStats();
+  toast('Activity log cleared','🗑');
+}
+
+/* ═══════════════════════════════════════════
+   EXPORT EXCEL
+═══════════════════════════════════════════ */
+function exportXLSX(){
+  if(!window.XLSX){ toast('Library loading, try again','⚠️'); return; }
+  const ids=Object.keys(students);
+  if(!ids.length&&!events.length){ toast('Nothing to export yet','⚠️'); return; }
+
+  const wb=XLSX.utils.book_new();
+
+  // Sheet 1 — Student Summary
+  const sumRows=[[
+    'Student Name','Join Time','Current Status',
+    'Mute Events','Unmute Events','Cam On Events','Cam Off Events',
+    'Video Recordings','Audio Recordings',
+    'Comments','Total Reactions','Total Events',
+    ...EMOJIS.map(e=>e.e+' '+e.l),'All Comments'
+  ]];
+  ids.forEach(id=>{
+    const s=students[id];
+    const ev=events.filter(e=>e.id===id);
+    const rxn=EMOJIS.map(e=>s.reactions[e.e]||0);
+    sumRows.push([
+      s.name,fmtFull(s.joinTime),s.muted?'Muted':'Active',
+      ev.filter(e=>e.type==='mute').length,
+      ev.filter(e=>e.type==='unmute').length,
+      ev.filter(e=>e.type==='cam-on').length,
+      ev.filter(e=>e.type==='cam-off').length,
+      s.videoCount, s.audioCount,
+      s.comments.length,
+      rxn.reduce((a,b)=>a+b,0),
+      ev.length,
+      ...rxn,
+      s.comments.map(c=>c.text).join(' | ')
+    ]);
+  });
+  const ws1=XLSX.utils.aoa_to_sheet(sumRows);
+  ws1['!cols']=[{wch:18},{wch:22},{wch:12},{wch:12},{wch:14},{wch:12},{wch:14},{wch:16},{wch:16},{wch:10},{wch:14},{wch:12},...EMOJIS.map(()=>({wch:12})),{wch:60}];
+  XLSX.utils.book_append_sheet(wb,ws1,'Student Summary');
+
+  // Sheet 2 — Reactions
+  const rxnRows=[['Student',...EMOJIS.map(e=>e.e+' '+e.l),'Total']];
+  ids.forEach(id=>{
+    const s=students[id];
+    const c=EMOJIS.map(e=>s.reactions[e.e]||0);
+    rxnRows.push([s.name,...c,c.reduce((a,b)=>a+b,0)]);
+  });
+  const ws2=XLSX.utils.aoa_to_sheet(rxnRows);
+  ws2['!cols']=[{wch:18},...EMOJIS.map(()=>({wch:14})),{wch:8}];
+  XLSX.utils.book_append_sheet(wb,ws2,'Reactions');
+
+  // Sheet 3 — Event Log
+  const logRows=[['Timestamp','Student Name','Event Type','Detail']];
+  events.forEach(e=>logRows.push([fmtFull(e.time),e.name,e.type,e.detail]));
+  const ws3=XLSX.utils.aoa_to_sheet(logRows);
+  ws3['!cols']=[{wch:22},{wch:18},{wch:16},{wch:65}];
+  XLSX.utils.book_append_sheet(wb,ws3,'Event Log');
+
+  // Sheet 4 — Comments
+  const cmtRows=[['Timestamp','Student Name','Comment']];
+  events.filter(e=>e.type==='comment').forEach(e=>cmtRows.push([fmtFull(e.time),e.name,e.detail]));
+  const ws4=XLSX.utils.aoa_to_sheet(cmtRows);
+  ws4['!cols']=[{wch:22},{wch:18},{wch:80}];
+  XLSX.utils.book_append_sheet(wb,ws4,'Comments');
+
+  // Sheet 5 — Recordings Log
+  const recRows=[['Filename','Student','Type','Size (KB)','Saved At']];
+  recordings.forEach(r=>recRows.push([r.filename,r.name,r.type,r.size,fmtFull(r.savedAt)]));
+  const ws5=XLSX.utils.aoa_to_sheet(recRows);
+  ws5['!cols']=[{wch:50},{wch:18},{wch:10},{wch:12},{wch:22}];
+  XLSX.utils.book_append_sheet(wb,ws5,'Recordings Log');
+
+  XLSX.writeFile(wb,'classpulse_report.xlsx');
+  toast('Excel report exported — 5 sheets!','✅');
+}
+
+/* ═══════════════════════════════════════════
+   DEMO DATA
+═══════════════════════════════════════════ */
+function addDemo(){
+  ['Rahim Ahmed','Nadia Islam','Karim Hossain','Fatima Begum','Sakib Khan','Mou Das']
+    .forEach(n=>addStudent(n));
+  toast('Demo class loaded — 6 students added','🎓');
+}
+</script>
+</body>
+</html>
